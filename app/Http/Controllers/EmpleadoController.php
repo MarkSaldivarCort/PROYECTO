@@ -16,8 +16,8 @@ class EmpleadoController extends Controller
 
             $buscar = $request->q;
 
-            $query->where('nombre','like',"%{$buscar}%")
-                  ->orWhere('departamento','like',"%{$buscar}%");
+            $query->where('nombre', 'like', "%{$buscar}%")
+                ->orWhere('departamento', 'like', "%{$buscar}%");
         }
 
         $empleados = $query->paginate(15);
@@ -28,11 +28,34 @@ class EmpleadoController extends Controller
         );
     }
 
-    
-    
+
+
     public function exportar()
     {
         $usuario = auth()->user();
+        // Bloquear exportaciones fuera del horario laboral
+        $ahora = now('America/Mexico_City');
+
+        $dentroHorario = $ahora->isWeekday()
+            && $ahora->format('H:i') >= '08:00'
+            && $ahora->format('H:i') < '19:00';
+        // Excepción para administradores
+        $esAdministrador = $usuario->tipo_usuario === 'admin';
+        if (!$dentroHorario && !$esAdministrador) {
+            return response()->view(
+                'empleados.exportacion_fuera_horario',
+                [],
+                403
+            );
+        }
+
+        // if (!$dentroHorario) {
+        //     return response()->view(
+        //         'empleados.exportacion_fuera_horario',
+        //         [],
+        //         403
+        //     );
+        //}
 
         // Comprobar si el usuario tiene un bloqueo de exportación vigente
         $bloqueo = BloqueoExportacion::where('usuario_id', $usuario->id)
@@ -52,7 +75,7 @@ class EmpleadoController extends Controller
                 429
             );
         }
-       
+
         // Contar las exportaciones del usuario durante los últimos 10 minutos
         $exportacionesRecientes = AuditoriaExportacion::where('usuario_id', $usuario->id)
             ->where('created_at', '>=', now()->subMinutes(10))
@@ -85,6 +108,7 @@ class EmpleadoController extends Controller
         ]);
 
 
+
         $empleados = Empleado::all();
 
         $archivo = 'empleados.csv';
@@ -97,19 +121,56 @@ class EmpleadoController extends Controller
         $callback = function () use ($empleados) {
             $file = fopen('php://output', 'w');
 
+            // UTF-8 para conservar acentos y caracteres especiales
             fwrite($file, "\xEF\xBB\xBF");
 
+            // Encabezados
             fputcsv($file, [
-                'id', 'nombre', 'rfc', 'curp', 'nss', 'puesto',
-                'departamento', 'salario', 'correo', 'teléfono',
-                'estatus', 'fecha de ingreso', 'fecha de baja'
+                'id',
+                'nombre completo',
+                'rfc',
+                'curp',
+                'nss',
+                'puesto',
+                'departamento',
+                'salario',
+                'correo',
+                'telefono',
+                'estatus',
+                'fecha de ingreso',
+                'fecha de baja'
             ]);
 
             foreach ($empleados as $e) {
+
+                // Construir el nombre completo
+                $nombreCompleto = trim(
+                    ($e->nombres ?? '') . ' ' . ($e->apellidos ?? '')
+                );
+
+                // Formatear fechas
+                $fechaIngreso = $e->fecha_ingreso
+                    ? \Illuminate\Support\Carbon::parse($e->fecha_ingreso)->format('d/m/Y')
+                    : '';
+
+                $fechaBaja = $e->fecha_baja
+                    ? \Illuminate\Support\Carbon::parse($e->fecha_baja)->format('d/m/Y')
+                    : '';
+
                 fputcsv($file, [
-                    $e->id, $e->nombre, $e->rfc, $e->curp, $e->nss,
-                    $e->puesto, $e->departamento, $e->salario, $e->email,
-                    $e->telefono, $e->estatus, $e->fecha_ingreso, $e->fecha_baja
+                    $e->id,
+                    $nombreCompleto,
+                    $e->rfc,
+                    $e->curp,
+                    '="' . $e->nss . '"',
+                    $e->puesto,
+                    $e->departamento,
+                    $e->salario,
+                    $e->email,
+                    $e->telefono,
+                    $e->estatus,
+                    $fechaIngreso,
+                    $fechaBaja
                 ]);
             }
 
@@ -117,6 +178,7 @@ class EmpleadoController extends Controller
         };
 
         return response()->stream($callback, 200, $headers);
+
     }
 
 
@@ -147,7 +209,7 @@ class EmpleadoController extends Controller
         $busqueda = trim($request->input('busqueda', ''));
 
         if (strlen($busqueda) < 2) {
-        return response()->json([]);
+            return response()->json([]);
         }
 
         $empleados = Empleado::where('estatus', 'activo')

@@ -1,9 +1,6 @@
 @extends('layouts.app')
-
 @section('title', 'Centro de Alertas DLP')
-
 @section('content')
-
 <div class="container-fluid px-0">
 
     {{-- Encabezado --}}
@@ -161,7 +158,6 @@
 
                     <thead>
                         <tr style="background-color: #6F1D46; color: white;">
-
                             <th>ID</th>
                             <th>Fecha</th>
                             <th>SID</th>
@@ -171,7 +167,6 @@
                             <th>Destino</th>
                             <th>Severidad</th>
                             <th>Detalles</th>
-
                         </tr>
                     </thead>
 
@@ -303,6 +298,4 @@
     </div>
 
 </div>
-
 @endsection
-

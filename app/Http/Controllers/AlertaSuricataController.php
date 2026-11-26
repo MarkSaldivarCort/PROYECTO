@@ -1,6 +1,8 @@
 <?php
 namespace App\Http\Controllers;
+
 use App\Models\AlertaSuricata;
+use App\Models\AuditoriaExportacion;
 
 class AlertaSuricataController extends Controller
 {
@@ -11,20 +13,15 @@ class AlertaSuricataController extends Controller
             'desc'
         )->paginate(20);
 
-        $exportaciones = AlertaSuricata::where(
-            'sid',
-            1000001
-        )->count();
+        // Contar exportaciones registradas en la tabla de auditoría
+        $exportaciones = AuditoriaExportacion::count();
 
         $totalAlertas = AlertaSuricata::count();
 
-        $criticas = $alertas
-            ->where('severity', 1)
-            ->count();
-        $altas = $alertas
-            ->where('severity', 2)
-            ->count();
-        
+        $criticas = AlertaSuricata::where('severity', 1)->count();
+
+        $altas = AlertaSuricata::where('severity', 2)->count();
+
         return view(
             'alertas_suricata',
             compact(
@@ -37,7 +34,7 @@ class AlertaSuricataController extends Controller
         );
     }
 
-     public function show($id)
+    public function show($id)
     {
         $alerta = AlertaSuricata::findOrFail($id);
 

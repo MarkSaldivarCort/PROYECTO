@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 class AlertaSuricata extends Model
 {
     protected $table = 'alertas_suricata';
-
     protected $fillable = [
         'flow_id',
         'src_ip',

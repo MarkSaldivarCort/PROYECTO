@@ -1,7 +1,5 @@
-
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -187,7 +185,7 @@
             <ul class="navbar-nav ms-lg-4 me-auto">
 
                 <li class="nav-item">
-                    <a class="nav-link {{ request()->routeIs('alertas*') ? 'active' : '' }}"
+                    <a class="nav-link {{ request()->routeIs('dashboard*') ? 'active' : '' }}"
                        href="{{ route('dashboard') }}">
                         <i class="bi bi-people"></i>
                         Empleados

@@ -35,10 +35,4 @@ return [
         ],
     ],
 
-    'suricata' => [
-        'host' => env('SURICATA_HOST'),
-        'username' => env('SURICATA_USERNAME'),
-        'password' => env('SURICATA_PASSWORD'),
-    ],
-
 ];

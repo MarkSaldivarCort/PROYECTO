@@ -225,19 +225,6 @@
 
             </div>
 
-            <!-- <div class="d-flex justify-content-end mt-4">
-
-                <a href="{{ route('alertas') }}"
-                   class="btn text-white px-4"
-                   style="background-color: #6F1D46;">
-
-                    <i class="bi bi-arrow-left me-2"></i>
-                    Regresar al centro de alertas
-
-                </a>
-
-            </div> -->
-
         </div>
 
     </div>

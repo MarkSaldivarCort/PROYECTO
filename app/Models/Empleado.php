@@ -1,8 +1,8 @@
 <?php
-
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 class Empleado extends Model
 {
@@ -39,7 +39,7 @@ class Empleado extends Model
         if (!$this->fecha_ingreso) {
             return null;
         }
-
-        return (int) $this->fecha_ingreso->diffInYears(now());
+        $fechaIngreso = Carbon::parse($this->fecha_ingreso);
+        return (int) $fechaIngreso->diffInYears(now());
     }
 }

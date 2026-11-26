@@ -1,17 +1,17 @@
 <?php
-
 namespace App\Models;
 
-use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Auth\MustVerifyEmail as MustVerifyEmailTrait;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 class Usuarios extends Authenticatable implements MustVerifyEmail
 {
-    use Notifiable;
+    use Notifiable, MustVerifyEmailTrait;
+
     protected $table = 'usuarios';
+
     protected $fillable = [
         'nombres',
         'apellidos',
@@ -21,4 +21,17 @@ class Usuarios extends Authenticatable implements MustVerifyEmail
         'password',
         'tipo_usuario',
     ];
+
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+        ];
+    }
 }

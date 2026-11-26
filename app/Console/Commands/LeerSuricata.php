@@ -7,7 +7,6 @@ use App\Models\BloqueoExportacion;
 use App\Models\SuricataImportState;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
-use phpseclib4\Net\SSH2;
 use Carbon\Carbon;
 use Throwable;
 
@@ -15,22 +14,11 @@ class LeerSuricata extends Command
 {
     protected $signature = 'suricata:leer';
 
-    protected $description = 'Lee eventos de Suricata por SSH';
+    protected $description = 'Lee eventos de Suricata directamente desde eve.json';
 
     public function handle()
     {
-        $ssh = new SSH2(config('services.suricata.host'));
-
-        if (
-            !$ssh->login(
-                config('services.suricata.username'),
-                config('services.suricata.password')
-            )
-        ) {
-            $this->error('No se pudo conectar por SSH.');
-            return self::FAILURE;
-        }
-
+        // Archivos en orden: primero el rotado y después el actual.
         $rutas = [
             '/var/log/suricata/eve.json.1',
             '/var/log/suricata/eve.json',
@@ -58,41 +46,49 @@ class LeerSuricata extends Command
         $descartadasPorFirma = 0;
         $descartadasPorHorario = 0;
         $duplicadas = 0;
+        $jsonInvalidos = 0;
         $huboErrores = false;
 
         foreach ($rutas as $rutaArchivo) {
 
             $this->info("Procesando: {$rutaArchivo}");
 
+            $handle = null;
+
             try {
 
-                // Consultar inode y tamaño
-                $metadatos = $ssh->exec(
-                    "stat -c '%i %s' " .
-                    escapeshellarg($rutaArchivo) .
-                    " 2>/dev/null"
-                );
+                // Abrir el archivo local en modo lectura binaria.
+                $handle = @fopen($rutaArchivo, 'rb');
 
-                if ($metadatos === false || trim($metadatos) === '') {
+                if ($handle === false) {
+                    $handle = null;
                     $this->warn("Archivo no disponible: {$rutaArchivo}");
                     continue;
                 }
 
-                $datosArchivo = preg_split(
-                    '/\s+/',
-                    trim($metadatos)
-                );
+                // Obtener inode y tamaño del archivo abierto.
+                $datosArchivo = fstat($handle);
 
-                if (count($datosArchivo) !== 2) {
+                clearstatcache(true, $rutaArchivo);
+                $datosRuta = @stat($rutaArchivo);
+
+                if ($datosArchivo === false || $datosRuta === false) {
                     throw new \RuntimeException(
-                        'Metadatos iniciales inválidos.'
+                        'No se pudieron obtener los metadatos iniciales.'
                     );
                 }
 
-                $inodeActual = (string) $datosArchivo[0];
-                $tamanoActual = (int) $datosArchivo[1];
+                $inodeActual = (string) $datosArchivo['ino'];
+                $tamanoActual = (int) $datosArchivo['size'];
 
-                // Recuperar estado independiente
+                // Verificar que la ruta siga apuntando al mismo archivo.
+                if ((string) $datosRuta['ino'] !== $inodeActual) {
+                    throw new \RuntimeException(
+                        'El archivo cambió durante su apertura.'
+                    );
+                }
+
+                // Recuperar estado independiente de cada archivo.
                 $estado = SuricataImportState::firstOrCreate(
                     ['file_path' => $rutaArchivo],
                     [
@@ -103,32 +99,50 @@ class LeerSuricata extends Command
 
                 $offsetInicial = (int) $estado->file_offset;
 
-                // Detectar reemplazo del archivo
+                // Detectar reemplazo del archivo.
                 if (
                     $estado->file_inode !== null &&
                     (string) $estado->file_inode !== $inodeActual
                 ) {
+                    $this->warn('Se detectó un cambio de inode. Reiniciando offset.');
                     $offsetInicial = 0;
                 }
 
-                // Detectar truncamiento observable
+                // Detectar truncamiento observable.
                 if ($tamanoActual < $offsetInicial) {
+                    $this->warn('Se detectó truncamiento. Reiniciando offset.');
                     $offsetInicial = 0;
                 }
 
-                // Leer desde el último byte procesado
-                $contenido = $ssh->exec(
-                    'tail -c +' . ($offsetInicial + 1) .
-                    ' ' . escapeshellarg($rutaArchivo)
+                // Posicionarse en el último byte procesado.
+                if (fseek($handle, $offsetInicial) !== 0) {
+                    throw new \RuntimeException(
+                        'No se pudo posicionar el archivo en el offset indicado.'
+                    );
+                }
+
+                // Leer como máximo 1 MB por ejecución.
+                $bytesPendientes = $tamanoActual - $offsetInicial;
+                $bytesALeer = min($bytesPendientes, 1048576);
+
+                $contenido = stream_get_contents(
+                    $handle,
+                    $bytesALeer
                 );
 
-                if ($contenido === false || $contenido === null) {
+                if ($contenido === false) {
                     throw new \RuntimeException(
                         'No se pudo leer el archivo.'
                     );
                 }
 
-                // Procesar solamente líneas completas
+                if (strlen($contenido) !== $bytesALeer) {
+                    throw new \RuntimeException(
+                        'La lectura quedó incompleta. Offset conservado.'
+                    );
+                }
+
+                // Procesar solamente líneas completas.
                 $ultimoSalto = strrpos($contenido, "\n");
 
                 if ($ultimoSalto === false) {
@@ -148,15 +162,18 @@ class LeerSuricata extends Command
 
                     $bytesProcesados = strlen($contenidoCompleto);
                 }
-
-                // Procesar eventos
+                // Procesar eventos.
                 foreach ($lineas as $linea) {
 
-                    if (trim($linea) === '') {
+                    // Conservar la línea original para calcular su hash.
+                    $lineaOriginal = $linea;
+
+                    // Ignorar bytes nulos y espacios exteriores.
+                    $linea = trim($linea, "\0 \t\r\n");
+
+                    if ($linea === '') {
                         continue;
                     }
-
-                    $eventosLeidos++;
 
                     $evento = json_decode($linea, true);
 
@@ -164,12 +181,18 @@ class LeerSuricata extends Command
                         !is_array($evento) ||
                         json_last_error() !== JSON_ERROR_NONE
                     ) {
-                        throw new \RuntimeException(
-                            "JSON inválido en {$rutaArchivo}."
+                        $jsonInvalidos++;
+
+                        $this->warn(
+                            "Se descartó una línea JSON inválida en {$rutaArchivo}."
                         );
+
+                        continue;
                     }
 
-                    // Ignorar eventos que no sean alertas
+                    $eventosLeidos++;
+
+                    // Ignorar eventos que no sean alertas.
                     if (
                         ($evento['event_type'] ?? null) !== 'alert' ||
                         !isset($evento['alert'])
@@ -194,12 +217,12 @@ class LeerSuricata extends Command
                         continue;
                     }
 
-                    // Convertir la fecha al horario de Ciudad de México
+                    // Convertir fecha al horario de Ciudad de México.
                     $fechaEvento = Carbon::parse(
                         $evento['timestamp']
                     )->setTimezone('America/Mexico_City');
 
-                    // Evaluar horario solamente para el SID 1000005
+                    // Evaluar horario solamente para el SID 1000005.
                     if ((int) $sid === 1000005) {
 
                         $diaSemana = $fechaEvento->dayOfWeekIso;
@@ -217,9 +240,9 @@ class LeerSuricata extends Command
                         }
                     }
 
-                    $eventHash = hash('sha256', $linea);
+                    $eventHash = hash('sha256', $lineaOriginal);
 
-                    // Procesar cada alerta de forma transaccional
+                    // Procesar cada alerta de forma transaccional.
                     $resultado = DB::transaction(function () use ($evento, $sid, $firma, $eventHash, $fechaEvento) {
 
                         $existente = AlertaSuricata::where(
@@ -248,8 +271,15 @@ class LeerSuricata extends Command
                             'event_hash' => $eventHash,
                         ]);
 
-                        // Asociar alerta con auditoría
-                        if ((int) $sid === 1000001 && $srcIp) {
+
+                        // Asociar alerta con auditoría.
+                        // Evitar que eventos históricos generen bloqueos nuevos.
+                        $eventoReciente = $fechaEvento->between(
+                            now()->subMinutes(10),
+                            now()->addSeconds(30)
+                        );
+
+                        if ((int) $sid === 1000001 && $srcIp && $eventoReciente) {
 
                             $auditoria = AuditoriaExportacion::where(
                                 'ip',
@@ -294,28 +324,21 @@ class LeerSuricata extends Command
                     }
                 }
 
-                // Verificar que el archivo no cambió durante la lectura
-                $metadatosFinales = $ssh->exec(
-                    "stat -c '%i %s' " .
-                    escapeshellarg($rutaArchivo) .
-                    " 2>/dev/null"
-                );
+                // Verificar que el archivo no haya cambiado durante la lectura.
+                $metadatosFinales = fstat($handle);
 
-                if ($metadatosFinales === false || trim($metadatosFinales) === '') {
-                    throw new \RuntimeException(
-                        'No se pudieron verificar los metadatos finales.'
-                    );
-                }
-
-                $datosFinales = preg_split(
-                    '/\s+/',
-                    trim($metadatosFinales)
-                );
+                clearstatcache(true, $rutaArchivo);
+                $datosRutaFinales = @stat($rutaArchivo);
 
                 $archivoSinCambios = (
-                    count($datosFinales) === 2 &&
-                    (string) $datosFinales[0] === $inodeActual &&
-                    (int) $datosFinales[1] >= (
+                    $metadatosFinales !== false &&
+                    $datosRutaFinales !== false &&
+                    (string) $metadatosFinales['ino'] === $inodeActual &&
+                    (string) $datosRutaFinales['ino'] === $inodeActual &&
+                    (int) $metadatosFinales['size'] >= (
+                        $offsetInicial + $bytesProcesados
+                    ) &&
+                    (int) $datosRutaFinales['size'] >= (
                         $offsetInicial + $bytesProcesados
                     )
                 );
@@ -326,7 +349,7 @@ class LeerSuricata extends Command
                     );
                 }
 
-                // Actualizar posición
+                // Actualizar posición únicamente después de verificar el archivo.
                 $estado->file_inode = $inodeActual;
                 $estado->file_offset = (
                     $offsetInicial + $bytesProcesados
@@ -344,6 +367,12 @@ class LeerSuricata extends Command
                 $this->error(
                     "Error en {$rutaArchivo}: " . $e->getMessage()
                 );
+
+            } finally {
+
+                if (is_resource($handle)) {
+                    fclose($handle);
+                }
             }
         }
 
@@ -353,7 +382,7 @@ class LeerSuricata extends Command
         $this->info("Descartadas por firma: {$descartadasPorFirma}");
         $this->info("Descartadas por horario: {$descartadasPorHorario}");
         $this->info("Duplicadas: {$duplicadas}");
-        
+        $this->info("JSON inválidos descartados: {$jsonInvalidos}");
 
         return $huboErrores
             ? self::FAILURE

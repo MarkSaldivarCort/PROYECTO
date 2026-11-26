@@ -1,10 +1,6 @@
-
 @extends('layouts.app')
-
 @section('title', 'Gestión de usuarios')
-
 @section('content')
-
 <div class="container-fluid px-0">
 
     {{-- Encabezado --}}
@@ -265,8 +261,4 @@ document.addEventListener('DOMContentLoaded', function () {
 
 });
 </script>
-
-
-
-
 @endsection

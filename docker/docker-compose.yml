@@ -1,0 +1,79 @@
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:?Define DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME:?Define DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Define MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - proyecto-network
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'mysqladmin ping -h 127.0.0.1 -uroot -p"$${MYSQL_ROOT_PASSWORD}" --silent'
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  laravel:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: proyecto-laravel:latest
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    ports:
+      - "80:80"
+    volumes:
+      - laravel_storage:/var/www/html/storage
+      - ${SURICATA_LOG_PATH:-/var/log/suricata}:/var/log/suricata:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - proyecto-network
+
+  scheduler:
+    image: proyecto-laravel:latest
+    restart: unless-stopped
+    command: ["php", "artisan", "schedule:work"]
+    env_file:
+      - ../.env
+    volumes:
+      - laravel_storage:/var/www/html/storage
+      - ${SURICATA_LOG_PATH:-/var/log/suricata}:/var/log/suricata:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - proyecto-network
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    restart: unless-stopped
+    profiles:
+      - tools
+    ports:
+      - "127.0.0.1:8081:80"
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - proyecto-network
+
+volumes:
+  mysql_data:
+  laravel_storage:
+
+networks:
+  proyecto-network:
+    driver: bridge

@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -141,8 +140,6 @@
         <div class="verification-footer">
             Sistema de monitoreo y protección de información
         </div>
-
     </div>
-
 </body>
 </html>

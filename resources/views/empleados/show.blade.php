@@ -1,8 +1,5 @@
-
 @extends('layouts.app')
-
 @section('title', 'Ficha del empleado')
-
 @section('content')
 
 <div class="container-fluid px-0">
@@ -151,5 +148,4 @@
     </div>
 
 </div>
-
 @endsection

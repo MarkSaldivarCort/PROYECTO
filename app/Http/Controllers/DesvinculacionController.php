@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Http\Controllers;
 
 use App\Models\Desvinculacion;
@@ -80,7 +79,6 @@ class DesvinculacionController extends Controller
             ->with('success', 'Desvinculación registrada correctamente.');
     }
 
-
     public function buscarEmpleados(Request $request)
     {
         $busqueda = $request->input('q');
@@ -99,5 +97,4 @@ class DesvinculacionController extends Controller
 
         return response()->json($empleados);
     }
-
 }
