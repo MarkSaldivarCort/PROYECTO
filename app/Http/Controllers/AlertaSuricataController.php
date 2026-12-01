@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Http\Controllers;
 
 use App\Models\AlertaSuricata;
@@ -13,7 +14,15 @@ class AlertaSuricataController extends Controller
             'desc'
         )->paginate(20);
 
-        // Contar exportaciones registradas en la tabla de auditoría
+        // Identificar la IP del cliente sin modificar los datos originales.
+        $alertas->getCollection()->transform(function ($alerta) {
+            $alerta->ip_responsable = (int) $alerta->sid === 1000002
+                ? $alerta->dest_ip
+                : $alerta->src_ip;
+
+            return $alerta;
+        });
+
         $exportaciones = AuditoriaExportacion::count();
 
         $totalAlertas = AlertaSuricata::count();
@@ -37,6 +46,10 @@ class AlertaSuricataController extends Controller
     public function show($id)
     {
         $alerta = AlertaSuricata::findOrFail($id);
+
+        $alerta->ip_responsable = (int) $alerta->sid === 1000002
+            ? $alerta->dest_ip
+            : $alerta->src_ip;
 
         return view('alertas.show', compact('alerta'));
     }

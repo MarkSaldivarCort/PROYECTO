@@ -70,14 +70,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('usuarios.actualizarRol');
 
     // Empleados
-    Route::get('/empleados/{id}', [EmpleadoController::class, 'show'])
-        ->name('empleados.show');
-
     Route::get('/empleados/buscar', [EmpleadoController::class, 'buscar'])
         ->name('empleados.buscar');
 
     Route::get('/empleados/sugerencias', [EmpleadoController::class, 'sugerencias'])
         ->name('empleados.sugerencias');
+
+    Route::get('/empleados/{id}', [EmpleadoController::class, 'show'])
+        ->whereNumber('id')
+        ->name('empleados.show');
 
     Route::get('/empleados/exportar', [EmpleadoController::class, 'exportar'])
         ->name('empleados.exportar');
