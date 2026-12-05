@@ -28,6 +28,78 @@ class EmpleadoController extends Controller
         );
     }
 
+    public function crear()
+    {
+        abort_unless(
+            in_array(auth()->user()->tipo_usuario, ['admin', 'analista_rrhh'], true),
+            403
+        );
+
+        return view('empleados.crear');
+    }
+
+    public function store(Request $request)
+    {
+        abort_unless(
+            in_array(auth()->user()->tipo_usuario, ['admin', 'analista_rrhh'], true),
+            403
+        );
+
+        $datos = $request->validate([
+            'nombres' => 'required|string|max:100',
+            'apellidos' => 'required|string|max:120',
+            'rfc' => [
+                'required',
+                'string',
+                'min:12',
+                'max:13',
+                'regex:/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/',
+                'unique:empleados,rfc',
+            ],
+            'curp' => [
+                'required',
+                'string',
+                'size:18',
+                'regex:/^[A-Z0-9]{18}$/',
+                'unique:empleados,curp',
+            ],
+            'nss' => [
+                'required',
+                'digits:11',
+                'unique:empleados,nss',
+            ],
+            'puesto' => 'required|string|max:100',
+            'departamento' => 'required|string|max:100',
+            'salario' => 'required|numeric|min:0|max:9999999999.99',
+            'email' => 'required|email|max:150|unique:empleados,email',
+            'telefono' => 'nullable|string|max:20',
+            'estatus' => 'required|in:activo,inactivo',
+            'fecha_ingreso' => 'required|date',
+            'fecha_baja' => 'nullable|date|after_or_equal:fecha_ingreso',
+        ], [
+            'rfc.unique' => 'Este RFC ya está registrado.',
+            'rfc.regex' => 'El formato del RFC no es válido.',
+            'curp.unique' => 'Esta CURP ya está registrada.',
+            'curp.size' => 'La CURP debe contener exactamente 18 caracteres.',
+            'curp.regex' => 'La CURP solo debe contener letras y números.',
+            'nss.unique' => 'Este NSS ya está registrado.',
+            'nss.digits' => 'El NSS debe contener exactamente 11 dígitos.',
+            'email.unique' => 'Este correo electrónico ya está registrado en otro empleado.',
+            'email.required' => 'El correo electrónico empresarial es obligatorio.',
+            'fecha_baja.after_or_equal' => 'La fecha de baja no puede ser anterior a la fecha de ingreso.',
+        ]);
+
+        // Normalizar los identificadores y el correo.
+        $datos['rfc'] = mb_strtoupper(trim($datos['rfc']), 'UTF-8');
+        $datos['curp'] = mb_strtoupper(trim($datos['curp']), 'UTF-8');
+        $datos['email'] = mb_strtolower(trim($datos['email']));
+
+        Empleado::create($datos);
+
+        return redirect()
+            ->route('dashboard')
+            ->with('success', 'El empleado se registró correctamente.');
+    }
 
 
     public function exportar()

@@ -42,4 +42,8 @@ class Empleado extends Model
         $fechaIngreso = Carbon::parse($this->fecha_ingreso);
         return (int) $fechaIngreso->diffInYears(now());
     }
+    public function usuario()
+    {
+        return $this->hasOne(Usuarios::class, 'empleado_id');
+    }
 }

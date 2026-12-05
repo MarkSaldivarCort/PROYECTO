@@ -10,4 +10,4 @@ Artisan::command('inspire', function () {
 
 Schedule::command('suricata:leer')
     ->everyFiveSeconds()
-    ->withoutOverlapping();
+    ->withoutOverlapping(2);

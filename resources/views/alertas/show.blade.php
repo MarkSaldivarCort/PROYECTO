@@ -201,22 +201,22 @@
                             @foreach($alerta->getAttributes() as $campo => $valor)
 
                                 @if(
-                                    !in_array($campo, [
-                                        'id',
-                                        'flow_id',
-                                        'src_ip',
-                                        'dest_ip',
-                                        'signature',
-                                        'severity',
-                                        'sid',
-                                        'event_type',
-                                        'http_method',
-                                        'http_url',
-                                        'http_status',
-                                        'fecha_evento',
-                                        'ip_responsable'
-                                    ])
-                                )
+                                        !in_array($campo, [
+                                            'id',
+                                            'flow_id',
+                                            'src_ip',
+                                            'dest_ip',
+                                            'signature',
+                                            'severity',
+                                            'sid',
+                                            'event_type',
+                                            'http_method',
+                                            'http_url',
+                                            'http_status',
+                                            'fecha_evento',
+                                            'ip_responsable'
+                                        ])
+                                    )
 
                                     <tr>
                                         <th>{{ $campo }}</th>

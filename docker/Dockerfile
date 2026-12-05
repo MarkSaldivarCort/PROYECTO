@@ -73,7 +73,8 @@ COPY --from=frontend --chown=www-data:www-data /app/public/build ./public/build
 
 # Permisos de Laravel
 RUN chown -R www-data:www-data storage bootstrap/cache \
-    && chmod -R 775 storage bootstrap/cache
+    && chmod -R 775 storage bootstrap/cache \
+    && ln -s /var/www/html/storage/app/public /var/www/html/public/storage
 
 EXPOSE 80
 

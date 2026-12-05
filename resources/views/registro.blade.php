@@ -70,6 +70,16 @@
             padding: 30px;
         }
 
+        .register-info {
+            background-color: #F8F5F7;
+            border-left: 4px solid var(--ipn-guinda);
+            padding: 12px 14px;
+            border-radius: 4px;
+            font-size: .85rem;
+            color: var(--ipn-gris);
+            margin-bottom: 22px;
+        }
+
         .form-label {
             font-size: .9rem;
             font-weight: 600;
@@ -108,6 +118,21 @@
             color: var(--ipn-blanco);
         }
 
+        .login-link {
+            display: block;
+            text-align: center;
+            margin-top: 18px;
+            color: var(--ipn-guinda);
+            font-size: .9rem;
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .login-link:hover {
+            color: var(--ipn-guinda-oscuro);
+            text-decoration: underline;
+        }
+
         .register-footer {
             text-align: center;
             color: var(--ipn-gris);
@@ -139,6 +164,13 @@
 
         <div class="register-body">
 
+            <div class="register-info">
+                <i class="bi bi-info-circle me-1"></i>
+                El registro está disponible únicamente para empleados activos
+                que todavía no tengan una cuenta en el sistema.
+                Utiliza tu correo empresarial registrado en Recursos Humanos.
+            </div>
+
             <form method="POST" action="{{ url('/registro') }}">
 
                 @csrf
@@ -146,48 +178,17 @@
                 <div class="row">
 
                     <div class="col-md-6 mb-3">
-                        <label for="nombre" class="form-label">Nombre(s)</label>
-
-                        <input
-                            type="text"
-                            id="nombre"
-                            name="nombre"
-                            class="form-control"
-                            maxlength="25"
-                            value="{{ old('nombre') }}"
-                            required>
-
-                        @error('nombre')
-                            <span class="field-error">{{ $message }}</span>
-                        @enderror
-                    </div>
-
-                    <div class="col-md-6 mb-3">
-                        <label for="apellidos" class="form-label">Apellidos</label>
-
-                        <input
-                            type="text"
-                            id="apellidos"
-                            name="apellidos"
-                            class="form-control"
-                            maxlength="30"
-                            value="{{ old('apellidos') }}"
-                            required>
-
-                        @error('apellidos')
-                            <span class="field-error">{{ $message }}</span>
-                        @enderror
-                    </div>
-
-                    <div class="col-md-6 mb-3">
-                        <label for="correo" class="form-label">Correo electrónico</label>
+                        <label for="correo" class="form-label">
+                            Correo empresarial
+                        </label>
 
                         <input
                             type="email"
                             id="correo"
                             name="correo_electronico"
                             class="form-control"
-                            maxlength="50"
+                            maxlength="150"
+                            autocomplete="email"
                             value="{{ $errors->has('correo_electronico') ? '' : old('correo_electronico') }}"
                             required>
 
@@ -197,7 +198,9 @@
                     </div>
 
                     <div class="col-md-6 mb-3">
-                        <label for="tel" class="form-label">Teléfono</label>
+                        <label for="tel" class="form-label">
+                            Teléfono
+                        </label>
 
                         <input
                             type="text"
@@ -205,7 +208,9 @@
                             name="telefono"
                             class="form-control"
                             maxlength="12"
-                            value="{{ $errors->has('telefono') ? '' : old('telefono') }}"
+                            inputmode="numeric"
+                            autocomplete="tel"
+                            value="{{ old('telefono') }}"
                             required>
 
                         @error('telefono')
@@ -214,7 +219,9 @@
                     </div>
 
                     <div class="col-12 mb-3">
-                        <label for="nom_usuario" class="form-label">Nombre de usuario</label>
+                        <label for="nom_usuario" class="form-label">
+                            Nombre de usuario
+                        </label>
 
                         <input
                             type="text"
@@ -222,7 +229,8 @@
                             name="nombre_de_usuario"
                             class="form-control"
                             maxlength="15"
-                            value="{{ $errors->has('nombre_de_usuario') ? '' : old('nombre_de_usuario') }}"
+                            autocomplete="username"
+                            value="{{ old('nombre_de_usuario') }}"
                             required>
 
                         @error('nombre_de_usuario')
@@ -231,7 +239,9 @@
                     </div>
 
                     <div class="col-md-6 mb-3">
-                        <label for="password" class="form-label">Contraseña</label>
+                        <label for="password" class="form-label">
+                            Contraseña
+                        </label>
 
                         <input
                             type="password"
@@ -271,6 +281,11 @@
 
             </form>
 
+            <a href="{{ route('login') }}" class="login-link">
+                <i class="bi bi-arrow-left me-1"></i>
+                Regresar al inicio de sesión
+            </a>
+
         </div>
 
         <div class="register-footer">
@@ -278,5 +293,6 @@
         </div>
 
     </div>
+
 </body>
 </html>

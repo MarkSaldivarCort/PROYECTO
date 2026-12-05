@@ -1,0 +1,18 @@
+# Reglas locales DLP RR.HH.
+# Suricata 7.0.3
+# SIDs 1000001-1000005
+
+# 1. Posible extraccion masiva de empleados
+alert http any any -> any any (msg:"RRHH-DLP Posible extraccion masiva de empleados"; flow:established,to_server; http.method; content:"GET"; http.uri;content:"/empleados/exportar"; startswith; detection_filter:track by_src,count 3,seconds 600; priority:1; classtype:policy-violation; sid:1000001; rev:4;)
+
+# 2. Exportacion de multiples RFC sin enmascarar
+alert http any any -> any any (msg:"RRHH-DLP Exportacion de multiples RFC sin enmascarar"; flow:established,to_client; file.data; pcre:"/(?:[A-Z&]{3,4}[0-9]{6}[A-Z0-9]{3}[\s\S]{0,600}){9}[A-Z&]{3,4}[0-9]{6}[A-Z0-9]{3}/"; priority:1; classtype:policy-violation; sid:1000002; rev:10;)
+
+# 3. Consulta masiva de fichas de empleados
+alert http any any -> any any (msg:"RRHH-DLP Consulta masiva de fichas de empleados"; flow:established,to_server; http.uri; content:"/empleados/"; startswith; detection_filter:track by_src, count 15, seconds 60; priority:2; classtype:attempted-recon; sid:1000003; rev:1;)
+
+# 4. Posible SQL Injection
+alert http any any -> any any (msg:"RRHH-DLP Posible SQL Injection"; flow:established,to_server; http.uri; content:"union"; nocase; content:"select"; nocase; distance:0; priority:2; classtype:web-application-attack; sid:1000004; rev:1;)
+
+# 5. Exportacion de empleados fuera del horario laboral
+alert http any any -> any any (msg:"RRHH-DLP Exportacion de empleados fuera del horario laboral"; flow:established,to_server; http.method; content:"GET"; http.uri; content:"/empleados/exportar"; startswith; priority:1; classtype:policy-violation; sid:1000005; rev:2;)

@@ -1,16 +1,16 @@
 <?php
 
 namespace App\Http\Controllers;
+
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Usuarios;
 
 class Login extends Controller
-
 {
-    public function mostrar(){
+    public function mostrar()
+    {
         return view('login');
     }
 
@@ -36,6 +36,13 @@ class Login extends Controller
                 ->withInput();
         }
 
+        // Comprobar si la cuenta está bloqueada
+        if ($usuario->bloqueado) {
+            return back()
+                ->with('error', 'Tu cuenta ha sido bloqueada. Contacta al administrador.')
+                ->withInput($request->except('password'));
+        }
+
         Auth::login($usuario);
 
         $request->session()->regenerate();
@@ -43,4 +50,3 @@ class Login extends Controller
         return redirect()->route('dashboard');
     }
 }
-

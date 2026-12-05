@@ -102,19 +102,6 @@
                         hasta que finalice el periodo de bloqueo establecido.
                     </div>
 
-                    <div class="text-center mt-4">
-
-                        <a href="{{ route('dashboard') }}"
-                           class="btn text-white px-4 py-2"
-                           style="background-color: #6F1D46;">
-
-                            <i class="bi bi-arrow-left me-2"></i>
-                            Regresar al panel
-
-                        </a>
-
-                    </div>
-
                 </div>
 
             </div>

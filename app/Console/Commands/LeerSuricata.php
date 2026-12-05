@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Console\Commands;
 
 use App\Models\AlertaSuricata;
@@ -16,7 +17,42 @@ class LeerSuricata extends Command
 
     protected $description = 'Lee eventos de Suricata directamente desde eve.json';
 
-    public function handle()
+    public function handle(): int
+    {
+        // Evitar ejecuciones simultáneas del importador.
+        $rutaBloqueo = storage_path('framework/suricata-import.lock');
+
+        $archivoBloqueo = @fopen($rutaBloqueo, 'c');
+
+        if ($archivoBloqueo === false) {
+            $this->error(
+                'No se pudo abrir el archivo de bloqueo de Suricata.'
+            );
+
+            return self::FAILURE;
+        }
+
+        // Solicitar bloqueo exclusivo sin esperar.
+        if (!flock($archivoBloqueo, LOCK_EX | LOCK_NB)) {
+            fclose($archivoBloqueo);
+
+            $this->warn(
+                'Ya existe una importación de Suricata en ejecución.'
+            );
+
+            return self::SUCCESS;
+        }
+
+        try {
+            return $this->procesarEventos();
+        } finally {
+            // Liberar el bloqueo al terminar, incluso si ocurre un error.
+            flock($archivoBloqueo, LOCK_UN);
+            fclose($archivoBloqueo);
+        }
+    }
+
+    protected function procesarEventos(): int
     {
         // Archivos en orden: primero el rotado y después el actual.
         $rutas = [
@@ -104,13 +140,19 @@ class LeerSuricata extends Command
                     $estado->file_inode !== null &&
                     (string) $estado->file_inode !== $inodeActual
                 ) {
-                    $this->warn('Se detectó un cambio de inode. Reiniciando offset.');
+                    $this->warn(
+                        'Se detectó un cambio de inode. Reiniciando offset.'
+                    );
+
                     $offsetInicial = 0;
                 }
 
                 // Detectar truncamiento observable.
                 if ($tamanoActual < $offsetInicial) {
-                    $this->warn('Se detectó truncamiento. Reiniciando offset.');
+                    $this->warn(
+                        'Se detectó truncamiento. Reiniciando offset.'
+                    );
+
                     $offsetInicial = 0;
                 }
 
@@ -162,6 +204,7 @@ class LeerSuricata extends Command
 
                     $bytesProcesados = strlen($contenidoCompleto);
                 }
+
                 // Procesar eventos.
                 foreach ($lineas as $linea) {
 
@@ -243,7 +286,13 @@ class LeerSuricata extends Command
                     $eventHash = hash('sha256', $lineaOriginal);
 
                     // Procesar cada alerta de forma transaccional.
-                    $resultado = DB::transaction(function () use ($evento, $sid, $firma, $eventHash, $fechaEvento) {
+                    $resultado = DB::transaction(function () use (
+                        $evento,
+                        $sid,
+                        $firma,
+                        $eventHash,
+                        $fechaEvento
+                    ) {
 
                         $existente = AlertaSuricata::where(
                             'event_hash',
@@ -271,7 +320,6 @@ class LeerSuricata extends Command
                             'event_hash' => $eventHash,
                         ]);
 
-
                         // Asociar alerta con auditoría.
                         // Evitar que eventos históricos generen bloqueos nuevos.
                         $eventoReciente = $fechaEvento->between(
@@ -279,7 +327,11 @@ class LeerSuricata extends Command
                             now()->addSeconds(30)
                         );
 
-                        if ((int) $sid === 1000001 && $srcIp && $eventoReciente) {
+                        if (
+                            (int) $sid === 1000001 &&
+                            $srcIp &&
+                            $eventoReciente
+                        ) {
 
                             $auditoria = AuditoriaExportacion::where(
                                 'ip',
@@ -354,6 +406,7 @@ class LeerSuricata extends Command
                 $estado->file_offset = (
                     $offsetInicial + $bytesProcesados
                 );
+
                 $estado->save();
 
                 $this->info(
