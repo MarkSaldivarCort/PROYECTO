@@ -2,6 +2,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Models\ActividadHttp;
 
 class AlertaSuricata extends Model
 {
@@ -19,6 +20,7 @@ class AlertaSuricata extends Model
         'http_url',
         'http_status',
         'event_hash',
+        'actividad_http_id',
     ];
 
     protected function casts(): array
@@ -28,5 +30,10 @@ class AlertaSuricata extends Model
             'severity' => 'integer',
             'http_status' => 'integer',
         ];
+    }
+
+    public function actividadHttp()
+    {
+        return $this->belongsTo(ActividadHttp::class, 'actividad_http_id');
     }
 }

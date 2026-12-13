@@ -173,7 +173,7 @@ class EmpleadoController extends Controller
         // Registrar quién realizó la exportación
         AuditoriaExportacion::create([
             'usuario_id' => $usuario->id,
-            'nombre_usuario' => $usuario->nombres . ' ' . $usuario->apellidos,
+            'nombre_usuario' => $usuario->empleado->nombres . ' ' . $usuario->empleado->apellidos,
             'tipo_usuario' => $usuario->tipo_usuario,
             'ip' => request()->ip(),
             'created_at' => now(),

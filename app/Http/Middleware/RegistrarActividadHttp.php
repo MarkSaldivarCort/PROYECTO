@@ -32,8 +32,7 @@ class RegistrarActividadHttp
         // Capturar los datos antes de continuar la solicitud.
         $datos = [
             'usuario_id' => $usuario->id,
-            'nombre_usuario' => $usuario->nombre_de_usuario
-                ?? $usuario->email,
+            'nombre_usuario' => $usuario->nombre_de_usuario,
             'tipo_usuario' => $usuario->tipo_usuario,
             'ip' => $request->ip(),
             'metodo' => $request->method(),

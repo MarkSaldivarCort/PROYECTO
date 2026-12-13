@@ -18,7 +18,6 @@ class RegistroUsuarios extends Controller
 
     public function cargarBD(Request $request)
     {
-        // Normalizar los datos recibidos.
         $request->merge([
             'correo_electronico' => strtolower(
                 trim($request->correo_electronico ?? '')
@@ -28,18 +27,11 @@ class RegistroUsuarios extends Controller
             ),
         ]);
 
-        // Validar los campos que introduce el usuario.
         $request->validate([
             'correo_electronico' => [
                 'required',
                 'email',
                 'max:150',
-                'unique:usuarios,email',
-            ],
-            'telefono' => [
-                'required',
-                'numeric',
-                'digits_between:10,12',
             ],
             'nombre_de_usuario' => [
                 'required',
@@ -56,12 +48,6 @@ class RegistroUsuarios extends Controller
                 'Debes introducir tu correo empresarial.',
             'correo_electronico.email' =>
                 'El formato del correo es inválido.',
-            'correo_electronico.unique' =>
-                'Este correo ya está asociado a una cuenta.',
-            'telefono.digits_between' =>
-                'Debes introducir un número de teléfono válido.',
-            'telefono.numeric' =>
-                'El teléfono debe ser numérico.',
             'nombre_de_usuario.required' =>
                 'Debes introducir un nombre de usuario.',
             'nombre_de_usuario.unique' =>
@@ -76,7 +62,7 @@ class RegistroUsuarios extends Controller
 
         $usuario = DB::transaction(function () use ($request) {
 
-            // Buscar al empleado por su correo empresarial.
+            // Buscar un empleado activo por su correo.
             $empleado = Empleado::whereRaw(
                 'LOWER(TRIM(email)) = ?',
                 [$request->correo_electronico]
@@ -92,39 +78,30 @@ class RegistroUsuarios extends Controller
                 ]);
             }
 
-            // Comprobar que el empleado no tenga una cuenta vinculada.
+            // Comprobar que el empleado no tenga una cuenta.
             $yaTieneUsuario = Usuarios::where(
                 'empleado_id',
                 $empleado->id
             )->exists();
 
-            // Comprobar también cuentas históricas asociadas al mismo correo.
-            $correoRegistrado = Usuarios::whereRaw(
-                'LOWER(TRIM(email)) = ?',
-                [$request->correo_electronico]
-            )->exists();
-
-            if ($yaTieneUsuario || $correoRegistrado) {
+            if ($yaTieneUsuario) {
                 throw ValidationException::withMessages([
                     'correo_electronico' =>
                         'Este empleado ya tiene una cuenta registrada en el sistema.',
                 ]);
             }
 
-            // Crear la cuenta vinculada al empleado.
+            // Crear únicamente los datos de acceso.
             return Usuarios::create([
                 'empleado_id' => $empleado->id,
-                'nombres' => $empleado->nombres,
-                'apellidos' => $empleado->apellidos,
-                'email' => strtolower(trim($empleado->email)),
-                'telefono' => $request->telefono,
                 'nombre_de_usuario' => $request->nombre_de_usuario,
                 'password' => $request->password,
                 'tipo_usuario' => 'analista_rrhh',
+                'bloqueado' => false,
             ]);
         });
 
-        // Iniciar sesión y solicitar verificación del correo.
+        // Iniciar sesión y enviar la verificación al correo del empleado.
         Auth::login($usuario);
 
         $usuario->sendEmailVerificationNotification();

@@ -10,9 +10,7 @@ use App\Http\Controllers\DesvinculacionController;
 use App\Http\Controllers\UsuarioController;
 
 
-Route::get('/', function () {
-    return view('/login');
-});
+Route::get('/', function () {return view('bienvenida');})->name('bienvenida');
 
 Route::middleware('guest')->group(function () {
 
@@ -132,5 +130,5 @@ Route::post('/logout', function () {
     request()->session()->invalidate();
     request()->session()->regenerateToken();
 
-    return redirect('/login');
+    return redirect()->route('bienvenida');
 })->middleware('auth')->name('logout');

@@ -11,9 +11,9 @@ class UsuarioController extends Controller
 {
     public function index()
     {
-        $usuarios = Usuarios::orderBy('id', 'asc')
+        $usuarios = Usuarios::with('empleado')
+            ->orderBy('id', 'asc')
             ->paginate(20);
-
         return view('usuarios.index', compact('usuarios'));
     }
 

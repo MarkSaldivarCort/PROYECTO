@@ -6,6 +6,7 @@ use App\Models\AlertaSuricata;
 use App\Models\AuditoriaExportacion;
 use App\Models\BloqueoExportacion;
 use App\Models\SuricataImportState;
+use App\Models\ActividadHttp;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -286,13 +287,7 @@ class LeerSuricata extends Command
                     $eventHash = hash('sha256', $lineaOriginal);
 
                     // Procesar cada alerta de forma transaccional.
-                    $resultado = DB::transaction(function () use (
-                        $evento,
-                        $sid,
-                        $firma,
-                        $eventHash,
-                        $fechaEvento
-                    ) {
+                    $resultado = DB::transaction(function () use ($evento, $sid, $firma, $eventHash, $fechaEvento) {
 
                         $existente = AlertaSuricata::where(
                             'event_hash',
@@ -303,20 +298,37 @@ class LeerSuricata extends Command
                             return 'duplicada';
                         }
 
+
                         $srcIp = $evento['src_ip'] ?? null;
+                        $destIp = $evento['dest_ip'] ?? null;
+
+                        $httpMethod = $evento['http']['http_method'] ?? null;
+                        $httpUrl = $evento['http']['url'] ?? null;
+                        $httpStatus = $evento['http']['status'] ?? null;
+
+                        // Buscar la actividad HTTP que corresponde a esta alerta.
+                        $actividadHttpId = $this->buscarActividadHttp(
+                            $srcIp,
+                            $destIp,
+                            $httpMethod,
+                            $httpUrl,
+                            $httpStatus,
+                            $fechaEvento
+                        );
 
                         AlertaSuricata::create([
+                            'actividad_http_id' => $actividadHttpId,
                             'flow_id' => $evento['flow_id'] ?? null,
                             'src_ip' => $srcIp,
-                            'dest_ip' => $evento['dest_ip'] ?? null,
+                            'dest_ip' => $destIp,
                             'signature' => $firma,
                             'severity' => $evento['alert']['severity'] ?? null,
                             'sid' => $sid,
                             'fecha_evento' => $fechaEvento,
                             'event_type' => $evento['event_type'],
-                            'http_method' => $evento['http']['http_method'] ?? null,
-                            'http_url' => $evento['http']['url'] ?? null,
-                            'http_status' => $evento['http']['status'] ?? null,
+                            'http_method' => $httpMethod,
+                            'http_url' => $httpUrl,
+                            'http_status' => $httpStatus,
                             'event_hash' => $eventHash,
                         ]);
 
@@ -441,4 +453,86 @@ class LeerSuricata extends Command
             ? self::FAILURE
             : self::SUCCESS;
     }
+
+
+    protected function buscarActividadHttp(
+        ?string $srcIp,
+        ?string $destIp,
+        ?string $httpMethod,
+        ?string $httpUrl,
+        $httpStatus,
+        Carbon $fechaEvento
+    ): ?int {
+
+        // Sin los datos esenciales no es posible correlacionar.
+        if (!$httpMethod || !$httpUrl) {
+            return null;
+        }
+
+        // La IP registrada puede coincidir con el origen
+        // o con el destino del evento de Suricata.
+        $ips = array_values(array_unique(array_filter([
+            $srcIp,
+            $destIp,
+        ])));
+
+        if (empty($ips)) {
+            return null;
+        }
+
+        // Buscar actividades dentro de una ventana de 5 segundos.
+        $fechaInicio = $fechaEvento->copy()->subSeconds(5);
+        $fechaFin = $fechaEvento->copy()->addSeconds(5);
+
+        $consulta = ActividadHttp::query()
+            ->whereIn('ip', $ips)
+            ->where('metodo', $httpMethod)
+            ->where(function ($query) use ($httpUrl) {
+                $query->where('uri', $httpUrl)
+                    ->orWhere('ruta', $httpUrl);
+            })
+            ->whereBetween('solicitada_en', [
+                $fechaInicio,
+                $fechaFin,
+            ]);
+
+        // Si ambos registros tienen código HTTP,
+        // deben coincidir. Se tolera que la actividad no tenga código.
+        if ($httpStatus !== null) {
+            $consulta->where(function ($query) use ($httpStatus) {
+                $query->whereNull('http_status')
+                    ->orWhere('http_status', $httpStatus);
+            });
+        }
+
+        // Calcular la diferencia temporal en microsegundos.
+        $fechaSql = $fechaEvento->format('Y-m-d H:i:s.u');
+
+        $candidatas = $consulta
+            ->selectRaw(
+                'id, ABS(TIMESTAMPDIFF(MICROSECOND, solicitada_en, ?)) AS diferencia_us',
+                [$fechaSql]
+            )
+            ->orderBy('diferencia_us')
+            ->limit(2)
+            ->get();
+
+        // No se encontró ninguna actividad compatible.
+        if ($candidatas->isEmpty()) {
+            return null;
+        }
+
+        // Si las dos candidatas más cercanas tienen
+        // exactamente la misma diferencia, existe ambigüedad.
+        if (
+            $candidatas->count() > 1 &&
+            $candidatas[0]->diferencia_us == $candidatas[1]->diferencia_us
+        ) {
+            return null;
+        }
+
+        // Regresar el ID de la actividad más cercana.
+        return (int) $candidatas[0]->id;
+    }
+
 }

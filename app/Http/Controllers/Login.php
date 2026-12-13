@@ -27,10 +27,12 @@ class Login extends Controller
                 ->withInput();
         }
 
-        if (!Hash::check(
-            $request->password,
-            $usuario->password
-        )) {
+        if (
+            !Hash::check(
+                $request->password,
+                $usuario->password
+            )
+        ) {
             return back()
                 ->with('error', 'Contraseña incorrecta')
                 ->withInput();
@@ -40,6 +42,13 @@ class Login extends Controller
         if ($usuario->bloqueado) {
             return back()
                 ->with('error', 'Tu cuenta ha sido bloqueada. Contacta al administrador.')
+                ->withInput($request->except('password'));
+        }
+
+        // Comprobar que el empleado asociado siga activo.
+        if (!$usuario->empleado || $usuario->empleado->estatus !== 'activo') {
+            return back()
+                ->with('error', 'Tu cuenta no tiene un empleado activo asociado. Contacta al administrador.')
                 ->withInput($request->except('password'));
         }
 

@@ -84,7 +84,8 @@
                                     </td>
 
                                     <td class="fw-semibold text-nowrap">
-                                        {{ $u->nombres }} {{ $u->apellidos }}
+                                        {{ $u->empleado?->nombres ?? 'No disponible' }}
+                                        {{ $u->empleado?->apellidos ?? '' }}
                                     </td>
 
                                     <td>
@@ -92,11 +93,11 @@
                                     </td>
 
                                     <td>
-                                        {{ $u->email }}
+                                        {{ $u->empleado?->email ?? 'No disponible' }}
                                     </td>
 
                                     <td>
-                                        {{ $u->telefono ?? 'No disponible' }}
+                                        {{ $u->empleado?->telefono ?? 'No disponible' }}
                                     </td>
 
                                     <td>

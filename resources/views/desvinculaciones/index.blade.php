@@ -261,8 +261,9 @@
                                 </td>
 
                                 <td>
-                                    {{ $desvinculacion->responsable
-                                        ? $desvinculacion->responsable->nombres . ' ' . $desvinculacion->responsable->apellidos
+                                    {{ $desvinculacion->responsable?->empleado
+                                        ? $desvinculacion->responsable->empleado->nombres . ' ' .
+                                            $desvinculacion->responsable->empleado->apellidos
                                         : 'No disponible' }}
                                 </td>
 

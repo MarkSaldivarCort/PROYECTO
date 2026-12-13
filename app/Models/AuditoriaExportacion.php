@@ -21,4 +21,9 @@ class AuditoriaExportacion extends Model
     protected $casts = [
         'created_at' => 'datetime',
     ];
+
+    public function usuario()
+    {
+        return $this->belongsTo(Usuarios::class, 'usuario_id');
+    }
 }

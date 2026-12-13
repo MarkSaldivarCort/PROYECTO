@@ -6,7 +6,6 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Auth\MustVerifyEmail as MustVerifyEmailTrait;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use App\Models\Empleado;
 
 class Usuarios extends Authenticatable implements MustVerifyEmail
 {
@@ -16,10 +15,6 @@ class Usuarios extends Authenticatable implements MustVerifyEmail
 
     protected $fillable = [
         'empleado_id',
-        'nombres',
-        'apellidos',
-        'email',
-        'telefono',
         'nombre_de_usuario',
         'password',
         'tipo_usuario',
@@ -43,5 +38,28 @@ class Usuarios extends Authenticatable implements MustVerifyEmail
     public function empleado()
     {
         return $this->belongsTo(Empleado::class, 'empleado_id');
+    }
+
+    /**
+     * Obtener el correo electrónico desde el empleado relacionado.
+     */
+    public function getEmailForVerification()
+    {
+        return $this->empleado?->email;
+    }
+
+    public function routeNotificationForMail($notification = null)
+    {
+        return $this->empleado?->email;
+    }
+
+    public function actividadesHttp()
+    {
+        return $this->hasMany(ActividadHttp::class, 'usuario_id');
+    }
+
+    public function auditoriasExportacion()
+    {
+        return $this->hasMany(AuditoriaExportacion::class, 'usuario_id');
     }
 }
